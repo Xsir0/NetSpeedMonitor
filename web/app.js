@@ -1,4 +1,5 @@
 const invoke = window.__TAURI__?.core?.invoke;
+const tauriEvent = window.__TAURI__?.event;
 
 const SETTINGS_KEY = "net-speed-monitor-settings";
 const HISTORY_RETENTION_MS = 10 * 60 * 1000;
@@ -20,10 +21,6 @@ const elements = {
   lastUpdate: document.getElementById("lastUpdate"),
   topRx: document.getElementById("topRx"),
   topTx: document.getElementById("topTx"),
-  rxValue: document.getElementById("rxValue"),
-  txValue: document.getElementById("txValue"),
-  rxSub: document.getElementById("rxSub"),
-  txSub: document.getElementById("txSub"),
   activeIface: document.getElementById("activeIface"),
   ifaceMeta: document.getElementById("ifaceMeta"),
   chart: document.getElementById("chart"),
@@ -36,13 +33,22 @@ const elements = {
   modeButtons: Array.from(document.querySelectorAll(".seg")),
   speedBtn: document.getElementById("speedBtn"),
   speedStatus: document.getElementById("speedStatus"),
+  speedSpinner: document.getElementById("speedSpinner"),
   speedDown: document.getElementById("speedDown"),
   speedUp: document.getElementById("speedUp"),
   speedLatency: document.getElementById("speedLatency"),
+  appRoot: document.querySelector(".app"),
 };
 
 let timerId = null;
 let lastInterfaceSignature = "";
+
+function triggerEntrance() {
+  if (!elements.appRoot) return;
+  elements.appRoot.classList.remove("visible");
+  void elements.appRoot.offsetHeight;
+  elements.appRoot.classList.add("visible");
+}
 
 function loadSettings() {
   try {
@@ -322,20 +328,12 @@ function renderStats() {
     state.mode === "total" ? "Total" : state.selectedInterface || "--";
 
   if (!latest) {
-    elements.rxValue.textContent = "--";
-    elements.txValue.textContent = "--";
-    elements.rxSub.textContent = "--";
-    elements.txSub.textContent = "--";
     elements.ifaceMeta.textContent = "--";
     elements.topRx.textContent = "--";
     elements.topTx.textContent = "--";
     return;
   }
 
-  elements.rxValue.textContent = formatRate(latest.rx);
-  elements.txValue.textContent = formatRate(latest.tx);
-  elements.rxSub.textContent = `sample ${state.intervalMs} ms`;
-  elements.txSub.textContent = `sample ${state.intervalMs} ms`;
   elements.ifaceMeta.textContent = `RX ${formatRate(latest.rx)} / TX ${formatRate(latest.tx)}`;
   elements.topRx.textContent = formatRate(latest.rx);
   elements.topTx.textContent = formatRate(latest.tx);
@@ -378,6 +376,9 @@ async function runSpeedTest() {
   }
 
   elements.speedBtn.disabled = true;
+  if (elements.speedSpinner) {
+    elements.speedSpinner.classList.add("active");
+  }
   elements.speedStatus.textContent = "Running...";
 
   try {
@@ -390,6 +391,9 @@ async function runSpeedTest() {
     elements.speedStatus.textContent = `Error: ${error}`;
   } finally {
     elements.speedBtn.disabled = false;
+    if (elements.speedSpinner) {
+      elements.speedSpinner.classList.remove("active");
+    }
   }
 }
 
@@ -502,6 +506,10 @@ function start() {
   updateMaxPoints();
   updateTimers();
   setupControls();
+  triggerEntrance();
+  if (tauriEvent?.listen) {
+    tauriEvent.listen("app-show", () => triggerEntrance());
+  }
   tick();
 }
 

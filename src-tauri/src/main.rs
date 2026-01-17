@@ -3,8 +3,9 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use sysinfo::Networks;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
-use tauri::tray::TrayIconBuilder;
-use tauri::{image::Image, Manager, State};
+use tauri::plugin::Builder as PluginBuilder;
+use tauri::tray::{TrayIconBuilder, TrayIconEvent};
+use tauri::{Emitter, Manager, RunEvent, State, WebviewWindow};
 
 #[derive(Serialize)]
 struct InterfaceCounters {
@@ -40,6 +41,7 @@ const DOWNLOAD_CHUNK_BYTES: u64 = 2_000_000;
 const UPLOAD_CHUNK_BYTES: usize = 2_000_000;
 const TRAY_ID: &str = "main";
 const TRAY_INTERVAL_MS: u64 = 1000;
+const SHOW_EVENT: &str = "app-show";
 
 fn format_rate(bytes_per_sec: f64) -> String {
   let units = ["B/s", "KB/s", "MB/s", "GB/s"];
@@ -57,6 +59,12 @@ fn format_rate(bytes_per_sec: f64) -> String {
     2
   };
   format!("{value:.fixed$} {}", units[unit_index])
+}
+
+fn show_window(window: &WebviewWindow) {
+  let _ = window.show();
+  let _ = window.set_focus();
+  let _ = window.emit(SHOW_EVENT, ());
 }
 
 #[tauri::command]
@@ -181,6 +189,24 @@ async fn speed_test() -> Result<SpeedTestResult, String> {
 fn main() {
   tauri::Builder::default()
     .manage(NetState(Mutex::new(Networks::new_with_refreshed_list())))
+    .on_window_event(|window, event| {
+      if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        api.prevent_close();
+        let _ = window.hide();
+      }
+    })
+    .plugin(
+      PluginBuilder::<tauri::Wry, ()>::new("reopen-window")
+        .on_event(|app, event| {
+          #[cfg(target_os = "macos")]
+          if let RunEvent::Reopen { .. } = event {
+            if let Some(window) = app.get_webview_window("main") {
+              show_window(&window);
+            }
+          }
+        })
+        .build(),
+    )
     .setup(|app| {
       let show_item = MenuItemBuilder::with_id("show", "Show").build(app)?;
       let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
@@ -192,11 +218,17 @@ fn main() {
         .menu(&menu)
         .title("RX -- | TX --")
         .tooltip("Net Speed Monitor")
+        .on_tray_icon_event(|tray, event| {
+          if let TrayIconEvent::DoubleClick { .. } = event {
+            if let Some(window) = tray.app_handle().get_webview_window("main") {
+              show_window(&window);
+            }
+          }
+        })
         .on_menu_event(|app, event| {
           if event.id() == "show" {
             if let Some(window) = app.get_webview_window("main") {
-              let _ = window.show();
-              let _ = window.set_focus();
+              show_window(&window);
             }
           } else if event.id() == "quit" {
             app.exit(0);

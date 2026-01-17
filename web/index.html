@@ -64,16 +64,6 @@
 
       <main class="grid">
         <section class="card stats">
-          <div class="stat">
-            <div class="stat-label">Download</div>
-            <div id="rxValue" class="stat-value">--</div>
-            <div id="rxSub" class="stat-sub">--</div>
-          </div>
-          <div class="stat">
-            <div class="stat-label">Upload</div>
-            <div id="txValue" class="stat-value">--</div>
-            <div id="txSub" class="stat-sub">--</div>
-          </div>
           <div class="stat compact">
             <div class="stat-label">Active</div>
             <div id="activeIface" class="stat-value small">Total</div>
@@ -82,7 +72,10 @@
           <div class="speedtest">
             <div class="speedtest-header">
               <div class="section-title">Speed Test</div>
-              <div id="speedStatus" class="section-subtitle">Idle</div>
+              <div class="speed-status">
+                <div id="speedSpinner" class="spinner" aria-hidden="true"></div>
+                <div id="speedStatus" class="section-subtitle">Idle</div>
+              </div>
             </div>
             <div class="speedtest-values">
               <div class="speed-item">
