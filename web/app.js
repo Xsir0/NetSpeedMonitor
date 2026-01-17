@@ -18,6 +18,8 @@ const state = {
 const elements = {
   refreshLabel: document.getElementById("refreshLabel"),
   lastUpdate: document.getElementById("lastUpdate"),
+  topRx: document.getElementById("topRx"),
+  topTx: document.getElementById("topTx"),
   rxValue: document.getElementById("rxValue"),
   txValue: document.getElementById("txValue"),
   rxSub: document.getElementById("rxSub"),
@@ -325,6 +327,8 @@ function renderStats() {
     elements.rxSub.textContent = "--";
     elements.txSub.textContent = "--";
     elements.ifaceMeta.textContent = "--";
+    elements.topRx.textContent = "--";
+    elements.topTx.textContent = "--";
     return;
   }
 
@@ -333,6 +337,8 @@ function renderStats() {
   elements.rxSub.textContent = `sample ${state.intervalMs} ms`;
   elements.txSub.textContent = `sample ${state.intervalMs} ms`;
   elements.ifaceMeta.textContent = `RX ${formatRate(latest.rx)} / TX ${formatRate(latest.tx)}`;
+  elements.topRx.textContent = formatRate(latest.rx);
+  elements.topTx.textContent = formatRate(latest.tx);
 }
 
 function render() {
