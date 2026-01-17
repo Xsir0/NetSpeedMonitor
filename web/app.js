@@ -1,5 +1,8 @@
 const invoke = window.__TAURI__?.core?.invoke;
 
+const SETTINGS_KEY = "net-speed-monitor-settings";
+const HISTORY_RETENTION_MS = 10 * 60 * 1000;
+
 const state = {
   intervalMs: 1000,
   historySeconds: 60,
@@ -39,6 +42,34 @@ const elements = {
 let timerId = null;
 let lastInterfaceSignature = "";
 
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (Number.isFinite(data.intervalMs)) state.intervalMs = data.intervalMs;
+    if (Number.isFinite(data.historySeconds)) state.historySeconds = data.historySeconds;
+    if (data.mode === "total" || data.mode === "interface") state.mode = data.mode;
+    if (typeof data.selectedInterface === "string") state.selectedInterface = data.selectedInterface;
+  } catch (error) {
+    console.warn("Failed to load settings", error);
+  }
+}
+
+function saveSettings() {
+  const payload = {
+    intervalMs: state.intervalMs,
+    historySeconds: state.historySeconds,
+    mode: state.mode,
+    selectedInterface: state.selectedInterface,
+  };
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(payload));
+  } catch (error) {
+    console.warn("Failed to save settings", error);
+  }
+}
+
 function getTrafficScore(name) {
   const latest = state.latestByKey.get(name);
   if (!latest) return -1;
@@ -47,11 +78,6 @@ function getTrafficScore(name) {
 
 function updateMaxPoints() {
   state.maxPoints = Math.max(6, Math.floor((state.historySeconds * 1000) / state.intervalMs));
-  state.historyByKey.forEach((history) => {
-    if (history.length > state.maxPoints) {
-      history.splice(0, history.length - state.maxPoints);
-    }
-  });
 }
 
 function ensureHistory(key) {
@@ -64,8 +90,9 @@ function ensureHistory(key) {
 function addPoint(key, point) {
   const history = ensureHistory(key);
   history.push(point);
-  if (history.length > state.maxPoints) {
-    history.splice(0, history.length - state.maxPoints);
+  const cutoff = point.t - HISTORY_RETENTION_MS;
+  while (history.length && history[0].t < cutoff) {
+    history.shift();
   }
 }
 
@@ -133,6 +160,7 @@ function setMode(mode) {
   }
 
   render();
+  saveSettings();
 }
 
 function updateInterfaceSelect() {
@@ -216,6 +244,9 @@ function renderChart() {
   ctx.clearRect(0, 0, rect.width, rect.height);
 
   const history = state.historyByKey.get(state.selectedInterface) || [];
+  const now = state.lastSnapshot?.timestamp_ms ?? Date.now();
+  const cutoff = now - state.historySeconds * 1000;
+  const visible = history.filter((point) => point.t >= cutoff);
   const padding = {
     left: 48,
     right: 12,
@@ -224,7 +255,7 @@ function renderChart() {
   };
 
   let maxValue = 1;
-  for (const point of history) {
+  for (const point of visible) {
     if (point.rx > maxValue) maxValue = point.rx;
     if (point.tx > maxValue) maxValue = point.tx;
   }
@@ -264,8 +295,8 @@ function renderChart() {
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    history.forEach((point, index) => {
-      const x = padding.left + (plotWidth / (state.maxPoints - 1 || 1)) * index;
+    visible.forEach((point, index) => {
+      const x = padding.left + (plotWidth / (visible.length - 1 || 1)) * index;
       const y = padding.top + plotHeight - (point[selector] / maxValue) * plotHeight;
       if (index === 0) {
         ctx.moveTo(x, y);
@@ -279,7 +310,7 @@ function renderChart() {
   drawLine("rx", "rgba(46, 208, 161, 0.9)");
   drawLine("tx", "rgba(244, 168, 69, 0.9)");
 
-  const peak = history.reduce((acc, point) => Math.max(acc, point.rx, point.tx), 0);
+  const peak = visible.reduce((acc, point) => Math.max(acc, point.rx, point.tx), 0);
   elements.peakValue.textContent = formatRate(peak);
 }
 
@@ -433,16 +464,19 @@ function setupControls() {
   elements.refreshRange.addEventListener("input", (event) => {
     state.intervalMs = Number(event.target.value);
     updateTimers();
+    saveSettings();
   });
 
   elements.historyWindow.addEventListener("change", (event) => {
     state.historySeconds = Number(event.target.value);
     updateMaxPoints();
+    saveSettings();
   });
 
   elements.interfaceSelect.addEventListener("change", (event) => {
     state.selectedInterface = event.target.value;
     render();
+    saveSettings();
   });
 
   elements.modeButtons.forEach((button) => {
@@ -455,6 +489,10 @@ function setupControls() {
 }
 
 function start() {
+  loadSettings();
+  elements.refreshRange.value = String(state.intervalMs);
+  elements.historyWindow.value = String(state.historySeconds);
+  setMode(state.mode);
   updateMaxPoints();
   updateTimers();
   setupControls();
