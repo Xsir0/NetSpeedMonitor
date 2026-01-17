@@ -8,5 +8,5 @@
     "core:window:default",
     "core:app:default"
   ],
-  "commands": ["get_snapshot"]
+  "commands": ["get_snapshot", "speed_test"]
 }

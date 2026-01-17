@@ -29,6 +29,11 @@ const elements = {
   historyWindow: document.getElementById("historyWindow"),
   apiStatus: document.getElementById("apiStatus"),
   modeButtons: Array.from(document.querySelectorAll(".seg")),
+  speedBtn: document.getElementById("speedBtn"),
+  speedStatus: document.getElementById("speedStatus"),
+  speedDown: document.getElementById("speedDown"),
+  speedUp: document.getElementById("speedUp"),
+  speedLatency: document.getElementById("speedLatency"),
 };
 
 let timerId = null;
@@ -74,6 +79,35 @@ function formatRate(value) {
     unitIndex += 1;
   }
   return `${current.toFixed(current >= 10 ? 1 : 2)} ${units[unitIndex]}`;
+}
+
+function getRateUnit(maxValue) {
+  const units = ["B/s", "KB/s", "MB/s", "GB/s"];
+  let scale = 1;
+  let unitIndex = 0;
+  while (maxValue >= 1024 && unitIndex < units.length - 1) {
+    maxValue /= 1024;
+    scale *= 1024;
+    unitIndex += 1;
+  }
+  return { unit: units[unitIndex], scale };
+}
+
+function formatAxisRate(value, unitInfo) {
+  if (!Number.isFinite(value)) return "--";
+  const scaled = value / unitInfo.scale;
+  const fixed = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
+  return `${scaled.toFixed(fixed)} ${unitInfo.unit}`;
+}
+
+function formatMbps(value) {
+  if (!Number.isFinite(value)) return "--";
+  return `${value.toFixed(value >= 100 ? 0 : 1)} Mbps`;
+}
+
+function formatLatency(value) {
+  if (!Number.isFinite(value)) return "--";
+  return `${value.toFixed(value >= 10 ? 0 : 1)} ms`;
 }
 
 function formatTime(timestampMs) {
@@ -182,21 +216,48 @@ function renderChart() {
   ctx.clearRect(0, 0, rect.width, rect.height);
 
   const history = state.historyByKey.get(state.selectedInterface) || [];
+  const padding = {
+    left: 48,
+    right: 12,
+    top: 12,
+    bottom: 18,
+  };
+
   let maxValue = 1;
   for (const point of history) {
     if (point.rx > maxValue) maxValue = point.rx;
     if (point.tx > maxValue) maxValue = point.tx;
   }
+  const axisUnit = getRateUnit(maxValue);
 
   ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
   ctx.lineWidth = 1;
   const gridLines = 4;
-  for (let i = 1; i <= gridLines; i += 1) {
-    const y = (rect.height / (gridLines + 1)) * i;
+  ctx.fillStyle = "rgba(147, 165, 183, 0.7)";
+  ctx.font = "11px Space Grotesk, sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  let maxLabelWidth = 0;
+  for (let i = 0; i <= gridLines; i += 1) {
+    const value = maxValue * (1 - i / gridLines);
+    const label = formatAxisRate(value, axisUnit);
+    maxLabelWidth = Math.max(maxLabelWidth, ctx.measureText(label).width);
+  }
+  padding.left = Math.max(padding.left, Math.ceil(maxLabelWidth + 10));
+  const plotWidth = rect.width - padding.left - padding.right;
+  const plotHeight = rect.height - padding.top - padding.bottom;
+  if (plotWidth <= 0 || plotHeight <= 0) {
+    return;
+  }
+  for (let i = 0; i <= gridLines; i += 1) {
+    const y = padding.top + (plotHeight / gridLines) * i;
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(rect.width, y);
+    ctx.moveTo(padding.left, y);
+    ctx.lineTo(padding.left + plotWidth, y);
     ctx.stroke();
+
+    const value = maxValue * (1 - i / gridLines);
+    ctx.fillText(formatAxisRate(value, axisUnit), padding.left - 6, y);
   }
 
   const drawLine = (selector, color) => {
@@ -204,8 +265,8 @@ function renderChart() {
     ctx.lineWidth = 2;
     ctx.beginPath();
     history.forEach((point, index) => {
-      const x = (rect.width / (state.maxPoints - 1 || 1)) * index;
-      const y = rect.height - (point[selector] / maxValue) * rect.height;
+      const x = padding.left + (plotWidth / (state.maxPoints - 1 || 1)) * index;
+      const y = padding.top + plotHeight - (point[selector] / maxValue) * plotHeight;
       if (index === 0) {
         ctx.moveTo(x, y);
       } else {
@@ -270,6 +331,28 @@ async function tick() {
     processSnapshot(snapshot);
   } catch (error) {
     elements.apiStatus.textContent = `Tauri API error: ${error}`;
+  }
+}
+
+async function runSpeedTest() {
+  if (!invoke) {
+    elements.speedStatus.textContent = "Tauri API: unavailable";
+    return;
+  }
+
+  elements.speedBtn.disabled = true;
+  elements.speedStatus.textContent = "Running...";
+
+  try {
+    const result = await invoke("speed_test");
+    elements.speedDown.textContent = formatMbps(result.download_mbps);
+    elements.speedUp.textContent = formatMbps(result.upload_mbps);
+    elements.speedLatency.textContent = formatLatency(result.latency_ms);
+    elements.speedStatus.textContent = `Done at ${formatTime(Date.now())}`;
+  } catch (error) {
+    elements.speedStatus.textContent = `Error: ${error}`;
+  } finally {
+    elements.speedBtn.disabled = false;
   }
 }
 
@@ -365,6 +448,10 @@ function setupControls() {
   elements.modeButtons.forEach((button) => {
     button.addEventListener("click", () => setMode(button.dataset.mode));
   });
+
+  if (elements.speedBtn) {
+    elements.speedBtn.addEventListener("click", runSpeedTest);
+  }
 }
 
 function start() {

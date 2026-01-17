@@ -6,6 +6,7 @@ A lightweight, high-performance desktop app for real-time network speed monitori
 - Total or per-interface monitoring
 - Rolling history curve (canvas)
 - Custom refresh interval and history window
+- One-click speed test (download/upload/latency)
 - Minimal JS/CSS (no heavy UI frameworks)
 
 ## Tech Stack
@@ -34,3 +35,4 @@ cargo tauri build
 ## Notes
 - Commands are exposed via `src-tauri/src/main.rs` and allowed in `src-tauri/capabilities/default.json`.
 - UI logic lives in `web/app.js` and `web/styles.css`.
+- Speed test uses Cloudflare speed test endpoints by default; adjust in `src-tauri/src/main.rs` if needed.

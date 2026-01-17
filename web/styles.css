@@ -194,6 +194,67 @@ body {
   margin-top: 4px;
 }
 
+.speedtest {
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: grid;
+  gap: 12px;
+}
+
+.speedtest-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.speedtest-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.speed-item span {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.speed-item strong {
+  font-size: 16px;
+  font-weight: 600;
+  margin-top: 4px;
+  display: block;
+}
+
+.speed-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #0b1018;
+  background: linear-gradient(135deg, rgba(46, 208, 161, 0.9), rgba(46, 208, 161, 0.55));
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 8px 20px rgba(46, 208, 161, 0.25);
+}
+
+.speed-btn:hover {
+  transform: translateY(-1px);
+}
+
+.speed-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
+  box-shadow: none;
+  transform: none;
+}
+
 .chart {
   display: flex;
   flex-direction: column;
@@ -344,6 +405,10 @@ body {
 
   .status-item {
     flex: 1;
+  }
+
+  .speedtest-values {
+    grid-template-columns: 1fr;
   }
 }
 
