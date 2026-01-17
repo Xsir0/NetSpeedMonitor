@@ -1,0 +1,362 @@
+:root {
+  --bg: #0b1018;
+  --bg-2: #101c2b;
+  --card: rgba(17, 25, 38, 0.85);
+  --card-strong: rgba(18, 28, 43, 0.95);
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #e7eef6;
+  --muted: #93a5b7;
+  --accent: #2ed0a1;
+  --accent-2: #f4a845;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Space Grotesk", "Sora", "Avenir Next", "Segoe UI", sans-serif;
+  background: radial-gradient(circle at top left, #17263a 0%, transparent 40%),
+    radial-gradient(circle at 20% 80%, #1c2840 0%, transparent 45%),
+    linear-gradient(135deg, var(--bg) 0%, var(--bg-2) 100%);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at 70% 20%, rgba(46, 208, 161, 0.15), transparent 45%),
+    radial-gradient(circle at 30% 90%, rgba(244, 168, 69, 0.12), transparent 50%);
+  pointer-events: none;
+}
+
+.app {
+  position: relative;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px 32px 24px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.app-title {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 6px;
+}
+
+.status {
+  display: flex;
+  gap: 18px;
+}
+
+.status-item {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  min-width: 120px;
+}
+
+.status-item .label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  padding: 20px;
+  backdrop-filter: blur(18px);
+  animation: rise 0.6s ease both;
+}
+
+.controls {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 18px;
+  align-items: center;
+}
+
+.control-group label {
+  display: block;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.control-group select,
+.control-group input[type="range"] {
+  width: 100%;
+}
+
+.control-group select {
+  background: var(--card-strong);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.control-group input[type="range"] {
+  accent-color: var(--accent);
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.segmented {
+  display: inline-flex;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--card-strong);
+}
+
+.seg {
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  padding: 8px 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.seg.active {
+  background: linear-gradient(135deg, rgba(46, 208, 161, 0.3), rgba(46, 208, 161, 0.08));
+  color: var(--accent);
+}
+
+.grid {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: 1.1fr 1.6fr 1fr;
+  gap: 18px;
+}
+
+.stats {
+  display: grid;
+  gap: 16px;
+}
+
+.stat {
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.stat-label {
+  font-size: 12px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1.1px;
+}
+
+.stat-value {
+  font-size: 26px;
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.stat-value.small {
+  font-size: 20px;
+}
+
+.stat-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.section-subtitle {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.legend {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot.rx {
+  background: var(--accent);
+}
+
+.dot.tx {
+  background: var(--accent-2);
+}
+
+#chart {
+  width: 100%;
+  height: 220px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.chart-footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.interfaces {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-self: start;
+  max-height: clamp(240px, 55vh, 520px);
+  overflow: hidden;
+}
+
+.iface-list {
+  display: grid;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.iface-item {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: rgba(0, 0, 0, 0.2);
+  display: grid;
+  gap: 4px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.iface-item:hover {
+  border-color: rgba(255, 255, 255, 0.12);
+  transform: translateY(-1px);
+}
+
+.iface-item.active {
+  border-color: rgba(46, 208, 161, 0.6);
+  background: rgba(46, 208, 161, 0.08);
+}
+
+.iface-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.iface-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.footer {
+  margin-top: 20px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 960px) {
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .status {
+    width: 100%;
+  }
+
+  .status-item {
+    flex: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .app {
+    padding: 24px 18px;
+  }
+
+  .controls {
+    grid-template-columns: 1fr;
+  }
+
+  #chart {
+    height: 180px;
+  }
+}
