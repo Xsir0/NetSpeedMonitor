@@ -670,6 +670,7 @@ function setupControls() {
 
 function start() {
   loadSettings();
+  window.addEventListener("contextmenu", (event) => event.preventDefault());
   elements.refreshRange.value = String(state.intervalMs);
   elements.historyWindow.value = String(state.historySeconds);
   if (elements.historyWindowFullscreen) {
