@@ -1,130 +1,205 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Net Speed Monitor</title>
-    <link rel="stylesheet" href="./styles.css" />
-  </head>
-  <body>
-    <div class="backdrop"></div>
-    <div class="app">
-      <header class="topbar">
-        <div class="title-block">
-          <div class="app-title">Net Speed Monitor</div>
-          <div class="subtitle">Real-time throughput, interface focus, custom refresh.</div>
-        </div>
-        <div class="status">
-          <div class="status-item">
-            <span class="label">Refresh</span>
-            <span id="refreshLabel">1000 ms</span>
-          </div>
-          <div class="status-item">
-            <span class="label">Last update</span>
-            <span id="lastUpdate">--</span>
-          </div>
-          <div class="status-item">
-            <span class="label">RX</span>
-            <span id="topRx">--</span>
-          </div>
-          <div class="status-item">
-            <span class="label">TX</span>
-            <span id="topTx">--</span>
-          </div>
-        </div>
-      </header>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Net Speed Monitor</title>
+        <link rel="stylesheet" href="./styles.css" />
+    </head>
+    <body>
+        <div class="backdrop"></div>
+        <div class="app">
+      <header class="topbar" data-tauri-drag-region>
+                <div class="title-block">
+                    <div class="app-title">Net Speed Monitor</div>
+                    <div class="subtitle">
+                        Real-time throughput, interface focus, custom refresh.
+                    </div>
+                </div>
+                <div class="status">
+                    <div class="status-item">
+                        <span class="label">Refresh</span>
+                        <span id="refreshLabel">1000 ms</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">Last update</span>
+                        <span id="lastUpdate">--</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">RX</span>
+                        <span id="topRx">--</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="label">TX</span>
+                        <span id="topTx">--</span>
+                    </div>
+                </div>
+            </header>
 
-      <section class="card controls">
-        <div class="control-group">
-          <label>Mode</label>
-          <div class="segmented" role="group">
-            <button class="seg active" data-mode="total" type="button">Total</button>
-            <button class="seg" data-mode="interface" type="button">Interface</button>
-          </div>
-        </div>
-        <div class="control-group">
-          <label for="interfaceSelect">Interface</label>
-          <select id="interfaceSelect" disabled></select>
-        </div>
-        <div class="control-group">
-          <label for="refreshRange">Refresh interval</label>
-          <input id="refreshRange" type="range" min="250" max="5000" step="250" value="1000" />
-          <div class="hint">250 ms - 5000 ms</div>
-        </div>
-        <div class="control-group">
-          <label for="historyWindow">History window</label>
-          <select id="historyWindow">
-            <option value="30">30 sec</option>
-            <option value="60" selected>1 min</option>
-            <option value="120">2 min</option>
-            <option value="300">5 min</option>
-          </select>
-        </div>
-      </section>
+            <section class="card controls">
+                <div class="control-group">
+                    <label>Mode</label>
+                    <div class="segmented" role="group">
+                        <button
+                            class="seg active"
+                            data-mode="total"
+                            type="button"
+                        >
+                            Total
+                        </button>
+                        <button class="seg" data-mode="interface" type="button">
+                            Interface
+                        </button>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label for="interfaceSelect">Interface</label>
+                    <select id="interfaceSelect" disabled></select>
+                </div>
+                <div class="control-group">
+                    <label for="refreshRange">Refresh interval</label>
+                    <select id="refreshRange">
+                        <option value="250">250 ms</option>
+                        <option value="500">500 ms</option>
+                        <option value="1000" selected>1 s</option>
+                        <option value="2000">2 s</option>
+                        <option value="3000">3 s</option>
+                        <option value="5000">5 s</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="historyWindow">History window</label>
+                    <select id="historyWindow">
+                        <option value="30">30 sec</option>
+                        <option value="60" selected>1 min</option>
+                        <option value="120">2 min</option>
+                        <option value="300">5 min</option>
+                        <option value="3600">1 hour</option>
+                        <option value="21600">6 hours</option>
+                        <option value="43200">12 hours</option>
+                    </select>
+                </div>
+            </section>
 
-      <main class="grid">
-        <section class="card stats">
-          <div class="stat compact">
-            <div class="stat-label">Active</div>
-            <div id="activeIface" class="stat-value small">Total</div>
-            <div id="ifaceMeta" class="stat-sub">--</div>
-          </div>
-          <div class="speedtest">
-            <div class="speedtest-header">
-              <div class="section-title">Speed Test</div>
-              <div class="speed-status">
-                <div id="speedSpinner" class="spinner" aria-hidden="true"></div>
-                <div id="speedStatus" class="section-subtitle">Idle</div>
-              </div>
+            <main class="grid">
+                <section class="card stats">
+                    <div class="stat compact">
+                        <div class="stat-label">Active</div>
+                        <div id="activeIface" class="stat-value small">
+                            Total
+                        </div>
+                        <div id="ifaceMeta" class="stat-sub">--</div>
+                    </div>
+                    <div class="speedtest">
+                        <div class="speedtest-header">
+                            <div class="section-title">Speed Test</div>
+                            <div class="speed-status">
+                                <div
+                                    id="speedSpinner"
+                                    class="spinner"
+                                    aria-hidden="true"
+                                ></div>
+                                <div id="speedStatus" class="section-subtitle">
+                                    Idle
+                                </div>
+                            </div>
+                        </div>
+                        <div class="speedtest-values">
+                            <div class="speed-item">
+                                <span>Down</span>
+                                <strong id="speedDown">--</strong>
+                            </div>
+                            <div class="speed-item">
+                                <span>Up</span>
+                                <strong id="speedUp">--</strong>
+                            </div>
+                            <div class="speed-item">
+                                <span>Latency</span>
+                                <strong id="speedLatency">--</strong>
+                            </div>
+                        </div>
+                        <button id="speedBtn" class="speed-btn" type="button">
+                            Run
+                        </button>
+                    </div>
+                </section>
+
+                <section class="card chart">
+                    <div class="chart-header">
+                        <div>
+                            <div class="section-title">History</div>
+                            <div class="section-subtitle">
+                                Rolling throughput curve
+                            </div>
+                        </div>
+                        <div class="legend">
+                            <span class="legend-item"
+                                ><span class="dot rx"></span>RX</span
+                            >
+                            <span class="legend-item"
+                                ><span class="dot tx"></span>TX</span
+                            >
+                        </div>
+                        <button
+                            id="historyFullscreenBtn"
+                            class="ghost-btn"
+                            type="button"
+                        >
+                            Fullscreen
+                        </button>
+                    </div>
+                    <canvas id="chart"></canvas>
+                    <div class="chart-footer">
+                        <span>Peak</span>
+                        <span id="peakValue">--</span>
+                    </div>
+                </section>
+
+                <section class="card interfaces">
+                    <div class="section-title">Interfaces</div>
+                    <div class="section-subtitle">Click to focus</div>
+                    <div id="interfaceList" class="iface-list"></div>
+                </section>
+            </main>
+
+            <footer class="footer">
+                <div id="apiStatus">Tauri API: checking...</div>
+            </footer>
+        </div>
+
+        <div id="historyFullscreen" class="fullscreen">
+            <div class="fullscreen-card">
+                <div class="fullscreen-header">
+                    <div>
+                        <div class="section-title">History</div>
+                        <div class="section-subtitle">
+                            Drag to scrub time, double click to reset
+                        </div>
+                    </div>
+                    <div class="fullscreen-controls">
+                        <label for="historyWindowFullscreen">Window</label>
+                        <select id="historyWindowFullscreen">
+                            <option value="30">30 sec</option>
+                            <option value="60" selected>1 min</option>
+                            <option value="120">2 min</option>
+                            <option value="300">5 min</option>
+                            <option value="3600">1 hour</option>
+                            <option value="21600">6 hours</option>
+                            <option value="43200">12 hours</option>
+                        </select>
+                        <button
+                            id="historyFullscreenClose"
+                            class="ghost-btn"
+                            type="button"
+                        >
+                            Close
+                        </button>
+                    </div>
+                </div>
+                <canvas id="chartFullscreen"></canvas>
             </div>
-            <div class="speedtest-values">
-              <div class="speed-item">
-                <span>Down</span>
-                <strong id="speedDown">--</strong>
-              </div>
-              <div class="speed-item">
-                <span>Up</span>
-                <strong id="speedUp">--</strong>
-              </div>
-              <div class="speed-item">
-                <span>Latency</span>
-                <strong id="speedLatency">--</strong>
-              </div>
-            </div>
-            <button id="speedBtn" class="speed-btn" type="button">Run Speed Test</button>
-          </div>
-        </section>
+        </div>
 
-        <section class="card chart">
-          <div class="chart-header">
-            <div>
-              <div class="section-title">History</div>
-              <div class="section-subtitle">Rolling throughput curve</div>
-            </div>
-            <div class="legend">
-              <span class="legend-item"><span class="dot rx"></span>RX</span>
-              <span class="legend-item"><span class="dot tx"></span>TX</span>
-            </div>
-          </div>
-          <canvas id="chart"></canvas>
-          <div class="chart-footer">
-            <span>Peak</span>
-            <span id="peakValue">--</span>
-          </div>
-        </section>
-
-        <section class="card interfaces">
-          <div class="section-title">Interfaces</div>
-          <div class="section-subtitle">Click to focus</div>
-          <div id="interfaceList" class="iface-list"></div>
-        </section>
-      </main>
-
-      <footer class="footer">
-        <div id="apiStatus">Tauri API: checking...</div>
-      </footer>
-    </div>
-
-    <script type="module" src="./app.js"></script>
-  </body>
+        <script type="module" src="./app.js"></script>
+    </body>
 </html>

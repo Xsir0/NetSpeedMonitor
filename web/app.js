@@ -2,12 +2,13 @@ const invoke = window.__TAURI__?.core?.invoke;
 const tauriEvent = window.__TAURI__?.event;
 
 const SETTINGS_KEY = "net-speed-monitor-settings";
-const HISTORY_RETENTION_MS = 10 * 60 * 1000;
+const HISTORY_RETENTION_MS = 12 * 60 * 60 * 1000;
 
 const state = {
   intervalMs: 1000,
   historySeconds: 60,
   maxPoints: 60,
+  historyOffsetSec: 0,
   mode: "total",
   selectedInterface: "total",
   lastSnapshot: null,
@@ -24,6 +25,7 @@ const elements = {
   activeIface: document.getElementById("activeIface"),
   ifaceMeta: document.getElementById("ifaceMeta"),
   chart: document.getElementById("chart"),
+  chartFullscreen: document.getElementById("chartFullscreen"),
   peakValue: document.getElementById("peakValue"),
   interfaceList: document.getElementById("interfaceList"),
   interfaceSelect: document.getElementById("interfaceSelect"),
@@ -38,6 +40,10 @@ const elements = {
   speedUp: document.getElementById("speedUp"),
   speedLatency: document.getElementById("speedLatency"),
   appRoot: document.querySelector(".app"),
+  fullscreenOverlay: document.getElementById("historyFullscreen"),
+  fullscreenOpen: document.getElementById("historyFullscreenBtn"),
+  fullscreenClose: document.getElementById("historyFullscreenClose"),
+  historyWindowFullscreen: document.getElementById("historyWindowFullscreen"),
 };
 
 let timerId = null;
@@ -151,6 +157,37 @@ function formatTime(timestampMs) {
   return date.toLocaleTimeString();
 }
 
+function formatAxisTime(timestampMs) {
+  const date = new Date(timestampMs);
+  return date.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+function downsamplePoints(points, maxPoints) {
+  if (points.length <= maxPoints) return points;
+  const bucketSize = points.length / maxPoints;
+  const sampled = [];
+  for (let i = 0; i < maxPoints; i += 1) {
+    const start = Math.floor(i * bucketSize);
+    const end = Math.min(points.length, Math.floor((i + 1) * bucketSize));
+    if (start >= end) continue;
+    let maxRx = 0;
+    let maxTx = 0;
+    let time = points[end - 1].t;
+    for (let j = start; j < end; j += 1) {
+      const point = points[j];
+      if (point.rx > maxRx) maxRx = point.rx;
+      if (point.tx > maxTx) maxTx = point.tx;
+      time = point.t;
+    }
+    sampled.push({ t: time, rx: maxRx, tx: maxTx });
+  }
+  return sampled;
+}
+
 function setMode(mode) {
   state.mode = mode;
   elements.modeButtons.forEach((button) => {
@@ -241,29 +278,36 @@ function renderInterfaceList() {
   });
 }
 
-function renderChart() {
-  const ctx = elements.chart.getContext("2d");
-  const rect = elements.chart.getBoundingClientRect();
+function renderChartOn(canvas, showXAxis) {
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const rect = canvas.getBoundingClientRect();
   const ratio = window.devicePixelRatio || 1;
-  elements.chart.width = rect.width * ratio;
-  elements.chart.height = rect.height * ratio;
+  canvas.width = rect.width * ratio;
+  canvas.height = rect.height * ratio;
   ctx.scale(ratio, ratio);
 
   ctx.clearRect(0, 0, rect.width, rect.height);
 
   const history = state.historyByKey.get(state.selectedInterface) || [];
   const now = state.lastSnapshot?.timestamp_ms ?? Date.now();
-  const cutoff = now - state.historySeconds * 1000;
-  const visible = history.filter((point) => point.t >= cutoff);
+  const offsetMs = state.historyOffsetSec * 1000;
+  const windowEnd = now - offsetMs;
+  const windowStart = windowEnd - state.historySeconds * 1000;
+  const visible = history.filter(
+    (point) => point.t >= windowStart && point.t <= windowEnd
+  );
+  const maxPlotPoints = Math.max(160, Math.floor(rect.width / 2));
+  const plotted = downsamplePoints(visible, maxPlotPoints);
   const padding = {
     left: 48,
     right: 12,
     top: 12,
-    bottom: 18,
+    bottom: showXAxis ? 32 : 18,
   };
 
   let maxValue = 1;
-  for (const point of visible) {
+  for (const point of plotted) {
     if (point.rx > maxValue) maxValue = point.rx;
     if (point.tx > maxValue) maxValue = point.tx;
   }
@@ -299,14 +343,28 @@ function renderChart() {
     ctx.fillText(formatAxisRate(value, axisUnit), padding.left - 6, y);
   }
 
+  if (showXAxis) {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    const tickCount = 4;
+    for (let i = 0; i <= tickCount; i += 1) {
+      const progress = i / tickCount;
+      const x = padding.left + plotWidth * progress;
+      const t = windowStart + progress * (windowEnd - windowStart);
+      ctx.fillText(formatAxisTime(t), x, padding.top + plotHeight + 6);
+    }
+  }
+
   const drawLine = (selector, color) => {
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    visible.forEach((point, index) => {
-      const x = padding.left + (plotWidth / (visible.length - 1 || 1)) * index;
+    plotted.forEach((point) => {
+      const progress =
+        (point.t - windowStart) / (state.historySeconds * 1000 || 1);
+      const x = padding.left + plotWidth * Math.min(Math.max(progress, 0), 1);
       const y = padding.top + plotHeight - (point[selector] / maxValue) * plotHeight;
-      if (index === 0) {
+      if (progress <= 0) {
         ctx.moveTo(x, y);
       } else {
         ctx.lineTo(x, y);
@@ -318,8 +376,17 @@ function renderChart() {
   drawLine("rx", "rgba(46, 208, 161, 0.9)");
   drawLine("tx", "rgba(244, 168, 69, 0.9)");
 
-  const peak = visible.reduce((acc, point) => Math.max(acc, point.rx, point.tx), 0);
-  elements.peakValue.textContent = formatRate(peak);
+  const peak = plotted.reduce((acc, point) => Math.max(acc, point.rx, point.tx), 0);
+  if (canvas === elements.chart) {
+    elements.peakValue.textContent = formatRate(peak);
+  }
+}
+
+function renderChart() {
+  renderChartOn(elements.chart, false);
+  if (elements.fullscreenOverlay?.classList.contains("open")) {
+    renderChartOn(elements.chartFullscreen, true);
+  }
 }
 
 function renderStats() {
@@ -471,7 +538,7 @@ function processSnapshot(snapshot) {
 }
 
 function setupControls() {
-  elements.refreshRange.addEventListener("input", (event) => {
+  elements.refreshRange.addEventListener("change", (event) => {
     state.intervalMs = Number(event.target.value);
     updateTimers();
     saveSettings();
@@ -480,7 +547,12 @@ function setupControls() {
   elements.historyWindow.addEventListener("change", (event) => {
     state.historySeconds = Number(event.target.value);
     updateMaxPoints();
+    state.historyOffsetSec = 0;
+    if (elements.historyWindowFullscreen) {
+      elements.historyWindowFullscreen.value = event.target.value;
+    }
     saveSettings();
+    render();
   });
 
   elements.interfaceSelect.addEventListener("change", (event) => {
@@ -496,12 +568,113 @@ function setupControls() {
   if (elements.speedBtn) {
     elements.speedBtn.addEventListener("click", runSpeedTest);
   }
+
+  if (elements.historyWindowFullscreen) {
+    elements.historyWindowFullscreen.addEventListener("change", (event) => {
+      state.historySeconds = Number(event.target.value);
+      updateMaxPoints();
+      state.historyOffsetSec = 0;
+      elements.historyWindow.value = event.target.value;
+      saveSettings();
+      render();
+    });
+  }
+
+  if (elements.fullscreenOpen && elements.fullscreenOverlay) {
+    elements.fullscreenOpen.addEventListener("click", () => {
+      elements.fullscreenOverlay.classList.add("open");
+      renderChartOn(elements.chartFullscreen, true);
+    });
+  }
+
+  if (elements.fullscreenClose && elements.fullscreenOverlay) {
+    elements.fullscreenClose.addEventListener("click", () => {
+      elements.fullscreenOverlay.classList.remove("open");
+    });
+  }
+
+  if (elements.fullscreenOverlay) {
+    elements.fullscreenOverlay.addEventListener("click", (event) => {
+      if (event.target === elements.fullscreenOverlay) {
+        elements.fullscreenOverlay.classList.remove("open");
+      }
+    });
+  }
+
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && elements.fullscreenOverlay) {
+      elements.fullscreenOverlay.classList.remove("open");
+    }
+  });
+
+  let isDragging = false;
+  let lastX = 0;
+  let dragWidth = 0;
+
+  const startDrag = (clientX, canvas) => {
+    isDragging = true;
+    lastX = clientX;
+    dragWidth = canvas?.getBoundingClientRect().width ?? 0;
+  };
+
+  const moveDrag = (clientX) => {
+    if (!isDragging) return;
+    const dx = clientX - lastX;
+    lastX = clientX;
+    if (dragWidth <= 0) return;
+    const secondsPerPixel = state.historySeconds / dragWidth;
+    state.historyOffsetSec = Math.max(
+      0,
+      state.historyOffsetSec + dx * secondsPerPixel
+    );
+    const now = state.lastSnapshot?.timestamp_ms ?? Date.now();
+    const oldest = now - HISTORY_RETENTION_MS;
+    const maxOffset =
+      Math.max(0, (now - oldest) / 1000 - state.historySeconds);
+    state.historyOffsetSec = Math.min(state.historyOffsetSec, maxOffset);
+    render();
+  };
+
+  const endDrag = () => {
+    isDragging = false;
+  };
+
+  const bindDrag = (canvas) => {
+    if (!canvas) return;
+    canvas.addEventListener("mousedown", (event) => {
+      startDrag(event.clientX, canvas);
+    });
+    canvas.addEventListener("touchstart", (event) => {
+      if (event.touches.length === 1) {
+        startDrag(event.touches[0].clientX, canvas);
+      }
+    });
+    canvas.addEventListener("touchmove", (event) => {
+      if (event.touches.length === 1) {
+        moveDrag(event.touches[0].clientX);
+      }
+    });
+    canvas.addEventListener("touchend", endDrag);
+    canvas.addEventListener("dblclick", () => {
+      state.historyOffsetSec = 0;
+      render();
+    });
+  };
+
+  bindDrag(elements.chart);
+  bindDrag(elements.chartFullscreen);
+
+  window.addEventListener("mousemove", (event) => moveDrag(event.clientX));
+  window.addEventListener("mouseup", endDrag);
 }
 
 function start() {
   loadSettings();
   elements.refreshRange.value = String(state.intervalMs);
   elements.historyWindow.value = String(state.historySeconds);
+  if (elements.historyWindowFullscreen) {
+    elements.historyWindowFullscreen.value = String(state.historySeconds);
+  }
   setMode(state.mode);
   updateMaxPoints();
   updateTimers();
